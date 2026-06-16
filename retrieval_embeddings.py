@@ -72,3 +72,41 @@ def cosine(a, b):
     if na == 0 or nb == 0:
         return 0.0
     return sum(x * y for x, y in zip(a, b)) / (na * nb)
+
+
+class Embeddings:
+    CACHE = ".embed-index.json"
+
+    def __init__(self, chunks, cache_dir=None):
+        self.chunks = chunks
+        self.vectors = None
+        manifest = [f"{c['file']}:{c['start']}-{c['end']}" for c in chunks]
+        model_id = "MOCK" if is_mock() else EMBED_MODEL
+        cache_path = os.path.join(cache_dir, self.CACHE) if cache_dir else None
+
+        if cache_path and os.path.exists(cache_path):
+            try:
+                with open(cache_path, encoding="utf-8") as f:
+                    cached = json.load(f)
+                if cached.get("model") == model_id and cached.get("manifest") == manifest:
+                    self.vectors = cached["vectors"]
+            except (json.JSONDecodeError, OSError, KeyError):
+                self.vectors = None
+
+        if self.vectors is None:
+            self.vectors = embed([c["text"] for c in chunks], "document")
+            if cache_path:
+                try:
+                    with open(cache_path, "w", encoding="utf-8") as f:
+                        json.dump({"model": model_id, "manifest": manifest,
+                                   "vectors": self.vectors}, f)
+                except OSError:
+                    pass
+
+    def search(self, query, k=5):
+        if not self.chunks:
+            return []
+        qv = embed([query], "query")[0]
+        scored = [(cosine(qv, v), self.chunks[i]) for i, v in enumerate(self.vectors)]
+        scored.sort(key=lambda t: t[0], reverse=True)
+        return [(round(s, 4), c) for s, c in scored[:k]]

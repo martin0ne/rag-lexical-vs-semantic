@@ -23,6 +23,9 @@ class TestCompareLogic(unittest.TestCase):
 
 
 class TestCompareRun(unittest.TestCase):
+    def setUp(self):
+        os.environ["EMBED_MOCK"] = "1"  # odporność na kolejność (live test czyści env)
+
     def test_run_end_to_end_writes_report(self):
         with tempfile.TemporaryDirectory() as d:
             corpus = os.path.join(d, "corpus")

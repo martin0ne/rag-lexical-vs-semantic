@@ -2,12 +2,17 @@
 import os
 import unittest
 
-# UWAGA: brak EMBED_MOCK — ten test celuje w REALNY serwer.
-os.environ.pop("EMBED_MOCK", None)
 import retrieval_embeddings as emb
 
 
+def _force_real():
+    # Live test celuje w REALNY serwer — wymuś brak mocka w RUNTIME, nie tylko
+    # przy imporcie (discover importuje też mock-testy, które ustawiają EMBED_MOCK=1).
+    os.environ.pop("EMBED_MOCK", None)
+
+
 def _server_up():
+    _force_real()
     try:
         emb.embed(["ping"], "query")
         return True
@@ -17,6 +22,9 @@ def _server_up():
 
 @unittest.skipUnless(_server_up(), "LM Studio Local Server niedostępny — pomijam live test")
 class TestEmbeddingsLive(unittest.TestCase):
+    def setUp(self):
+        _force_real()
+
     def test_real_embed_returns_consistent_vectors(self):
         vecs = emb.embed(["termin złożenia deklaracji", "faktura korygująca"], "document")
         self.assertEqual(len(vecs), 2)

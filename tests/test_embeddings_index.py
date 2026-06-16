@@ -13,6 +13,9 @@ CHUNKS = [
 
 
 class TestEmbeddingsIndex(unittest.TestCase):
+    def setUp(self):
+        os.environ["EMBED_MOCK"] = "1"  # odporność na kolejność (live test czyści env)
+
     def test_search_returns_sorted_scored_chunks(self):
         idx = emb.Embeddings(CHUNKS)
         res = idx.search("faktura korygująca", k=2)

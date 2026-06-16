@@ -7,6 +7,9 @@ import retrieval_embeddings as emb
 
 
 class TestEmbedUnit(unittest.TestCase):
+    def setUp(self):
+        os.environ["EMBED_MOCK"] = "1"  # odporność na kolejność (live test czyści env)
+
     def test_cosine_identity_and_orthogonal(self):
         self.assertAlmostEqual(emb.cosine([1.0, 0.0], [1.0, 0.0]), 1.0, places=6)
         self.assertAlmostEqual(emb.cosine([1.0, 0.0], [0.0, 1.0]), 0.0, places=6)

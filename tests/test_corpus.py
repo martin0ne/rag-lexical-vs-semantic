@@ -19,7 +19,7 @@ class TestCorpus(unittest.TestCase):
         self.assertGreaterEqual(len(queries), 6)
         files = {c["file"] for c in chunk_corpus(os.path.join(ROOT, "corpus"))}
         for q in queries:
-            self.assertIn(q["q"].strip() != "", [True])
+            self.assertTrue(q["q"].strip(), f"puste zapytanie: {q}")
             self.assertIn(q["expect"], files, f"expect '{q['expect']}' nie istnieje w korpusie")
             self.assertIn(q["type"], {"exact", "paraphrase"})
 

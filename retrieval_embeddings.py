@@ -58,6 +58,15 @@ def embed(texts, kind):
             "Uruchom Local Server w LM Studio i załaduj model embeddingowy, "
             "albo ustaw EMBED_MOCK=1 do testu offline."
         ) from e
+    if not data.get("data"):
+        # Serwer LM Studio odpowiedział HTTP 200, ale bez embeddingów (np. zły EMBED_MODEL
+        # albo brak załadowanego modelu embeddingowego → JSON {"error": {...}}).
+        err = data.get("error")
+        detail = err.get("message") if isinstance(err, dict) else (err or "brak pola 'data' w odpowiedzi")
+        raise ConnectionError(
+            f"Serwer LM Studio odpowiedział, ale bez embeddingów — załaduj model "
+            f"embeddingowy i/lub sprawdź EMBED_MODEL (={EMBED_MODEL!r}). Szczegóły: {detail}"
+        )
     embed_calls["http"] += len(prefixed)
     vecs = [row["embedding"] for row in sorted(data["data"], key=lambda d: d["index"])]
     dims = {len(v) for v in vecs}
@@ -67,6 +76,8 @@ def embed(texts, kind):
 
 
 def cosine(a, b):
+    if len(a) != len(b):
+        raise ValueError(f"Niespójny wymiar wektorów: {len(a)} vs {len(b)}")
     na = math.sqrt(sum(x * x for x in a))
     nb = math.sqrt(sum(x * x for x in b))
     if na == 0 or nb == 0:
@@ -80,7 +91,13 @@ class Embeddings:
     def __init__(self, chunks, cache_dir=None):
         self.chunks = chunks
         self.vectors = None
-        manifest = [f"{c['file']}:{c['start']}-{c['end']}" for c in chunks]
+        # Manifest po treści (hash) — wykrywa nie tylko zmianę granic linii, ale i edycję
+        # treści chunku o tych samych granicach → każda zmiana korpusu unieważnia cache.
+        manifest = [
+            f"{c['file']}:{c['start']}-{c['end']}:"
+            f"{hashlib.sha1(c['text'].encode('utf-8')).hexdigest()[:12]}"
+            for c in chunks
+        ]
         model_id = "MOCK" if is_mock() else EMBED_MODEL
         cache_path = os.path.join(cache_dir, self.CACHE) if cache_dir else None
 
@@ -101,6 +118,7 @@ class Embeddings:
                         json.dump({"model": model_id, "manifest": manifest,
                                    "vectors": self.vectors}, f)
                 except OSError:
+                    # best-effort cache — brak zapisu = pełny re-embed przy następnym runie (świadome)
                     pass
 
     def search(self, query, k=5):

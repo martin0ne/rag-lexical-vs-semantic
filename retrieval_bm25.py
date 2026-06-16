@@ -19,6 +19,8 @@ def _common_prefix_len(a, b):
 
 
 def expand_term(q, vocabulary):
+    # Uwaga: łączy warianty tylko przy wspólnym prefiksie ≥ PREFIX_MIN znaków — rdzenie
+    # krótsze (np. 'kasa'/'kasowy') nie są łączone (to świadome uproszczenie, nie stemmer).
     if len(q) < PREFIX_MIN:
         return {q} if q in vocabulary else set()
     matches = set()
@@ -63,5 +65,8 @@ class Bm25:
                     continue
                 denom = tf + self.k1 * (1 - self.b + self.b * d["len"] / self.avgdl)
                 scores[i] += idf * (tf * (self.k1 + 1)) / denom
-        ranked = sorted(((s, i) for i, s in enumerate(scores) if s > 0), reverse=True)
-        return [(round(s, 3), self.chunks[i]) for s, i in ranked[:k]]
+        # Sortuj malejąco PO SAMYM score; przy remisie kolejność wejścia (sort stabilny),
+        # spójnie z embeddingami. round do 4 miejsc — też jak embeddingi.
+        ranked = sorted(((s, i) for i, s in enumerate(scores) if s > 0),
+                        key=lambda si: si[0], reverse=True)
+        return [(round(s, 4), self.chunks[i]) for s, i in ranked[:k]]

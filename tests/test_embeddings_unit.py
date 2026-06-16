@@ -1,9 +1,28 @@
 # tests/test_embeddings_unit.py
+import io
+import json
 import os
 import unittest
+from unittest import mock
 
 os.environ["EMBED_MOCK"] = "1"  # ustaw PRZED importem-zależnym zachowaniem
 import retrieval_embeddings as emb
+
+
+class _FakeResp:
+    """Minimalny stand-in za odpowiedź urlopen: context manager + .read() z JSON-em."""
+
+    def __init__(self, payload):
+        self._data = json.dumps(payload).encode("utf-8")
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def read(self, *a, **kw):
+        return self._data
 
 
 class TestEmbedUnit(unittest.TestCase):
@@ -26,6 +45,19 @@ class TestEmbedUnit(unittest.TestCase):
     def test_embed_rejects_bad_kind(self):
         with self.assertRaises(ValueError):
             emb.embed(["x"], "nonsense")
+
+    def test_cosine_rejects_length_mismatch(self):
+        with self.assertRaises(ValueError):
+            emb.cosine([1, 2, 3], [1, 2])
+
+    def test_embed_server_without_embeddings_is_actionable(self):
+        # WYŁĄCZ mock — testujemy realną ścieżkę HTTP (serwer odpowiada 200 ale {"error": ...}).
+        with mock.patch.dict(os.environ, {"EMBED_MOCK": "0"}), \
+                mock.patch("urllib.request.urlopen",
+                           return_value=_FakeResp({"error": {"message": "no embedding model"}})):
+            with self.assertRaises(ConnectionError) as ctx:
+                emb.embed(["faktura vat"], "document")
+        self.assertIn("model", str(ctx.exception))
 
 
 if __name__ == "__main__":

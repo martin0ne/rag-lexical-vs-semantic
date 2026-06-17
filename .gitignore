@@ -3,3 +3,4 @@ __pycache__/
 .embed-index.json
 corpus/.embed-index.json
 .DS_Store
+docs/superpowers/
